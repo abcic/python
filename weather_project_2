@@ -1,0 +1,123 @@
+import csv
+from datetime import datetime
+
+# ---------------------------------------------------------
+# [날짜 검증 및 포맷 변환 함수] 
+# 2026-3-26을 입력해도 2026-03-26 모양으로 예쁘게 바꿔서 돌려줍니다.
+# ---------------------------------------------------------
+def get_standard_date(date_text):
+    try:
+        dt = datetime.strptime(date_text, "%Y-%m-%d")
+        return dt.strftime("%Y-%m-%d")
+    except ValueError:
+        return None
+
+# ---------------------------------------------------------
+# [데이터 클래스] : 하나의 날씨 정보를 담고, 스스로를 표현합니다.
+# ---------------------------------------------------------
+class WeatherRecord:
+    def __init__(self, date, temp, rain, condition):
+        self.date = date
+        self.temp = int(temp)
+        self.rain = int(rain)
+        self.condition = condition
+
+    # print(객체)를 하면 이 함수가 자동으로 호출되어 깔끔하게 출력됩니다.
+    def __str__(self): #출력 형식 저장
+        if self.rain == 1:
+            rain_ox = "O"
+        else:
+            rain_ox = "X"
+        return f"날짜: {self.date}, 기온: {self.temp:>2}도, 비: {rain_ox}, 상태: {self.condition}" 
+       
+    def get_activity(self):
+        if self.rain == 1: 
+            return "비가 옵니다. 우산을 챙기고 실내 활동을 추천합니다."
+        elif self.temp <= 8: 
+            return "따뜻하게 입고 실내 활동을 추천합니다."
+        elif self.temp >= 15: 
+            return "산책, 운동, 야외 활동을 추천합니다."
+        else:
+            return "가벼운 외출을 추천합니다."
+
+# ---------------------------------------------------------
+# [관리자 클래스] : 날씨 리스트를 소유하고, 모든 계산을 책임집니다.
+# ---------------------------------------------------------
+class WeatherManager:
+    def __init__(self, filename):
+        self.weather_list = []
+        self._load_data(filename)
+
+    def _load_data(self, filename):
+        with open(filename, 'r', encoding='utf-8') as file:
+            reader = csv.reader(file) #reader는 헤더 포인터
+            next(reader) #첫 줄 제거
+            for row in reader:  # 한 줄 읽고 /n 다음 주소 반환
+                self.weather_list.append(WeatherRecord(row[0], row[1], row[2], row[3])) # weather_list=[w1, w2, w3, w4, w5 ...]
+
+    def show_all(self): #mode 1
+        for record in self.weather_list:
+            print(record)
+
+    def print_average_temp(self):
+        avg = sum(r.temp for r in self.weather_list) / len(self.weather_list) #제너레이터: 구문을 만날 때 다음 주소로 이동해 값을 반환 후 대기
+        print(f"평균 기온은 {avg:.1f}도 입니다.")
+
+    def print_rainy_days(self):
+        print("비오는 날은 아래와 같습니다.")
+        rainy_dates = [r.date for r in self.weather_list if r.rain == 1] #list comprehension
+        print(", ".join(rainy_dates))
+
+    def print_low_high(self):
+        hottest = max(self.weather_list, key=lambda r: r.temp) #lambda 매개변수: 반환 값 / 임시 함수
+        coldest = min(self.weather_list, key=lambda r: r.temp) #min max 함수가 weather_list를 돌면서 r에 객체를 넣고 lambda에 의해 온도 반환
+        
+        print(f"가장 더운 날은 {hottest.date}, {hottest.temp:>2}도 입니다.")
+        print(f"가장 추운 날은 {coldest.date}, {coldest.temp:>2}도 입니다.")
+
+    def recommend_activity(self):
+        while True:
+            user_input = input("날짜를 입력하세요(0000-00-00 형식만 유효합니다): ")
+            
+            # 💡 [핵심 변경 포인트] 입력값을 0이 채워진 표준 형식으로 변환합니다.
+            standard_date = get_standard_date(user_input)
+            
+            if not standard_date:
+                print("유효하지 않은 형식입니다.")
+                continue
+            
+            # 변환된 standard_date를 기준으로 리스트에서 검색합니다.
+            found = next((r for r in self.weather_list if r.date == standard_date), None) #다음 포인터 이동(제너레이터, 없을 때 반환 값) / 객체 주소 저장
+            
+            if found: #객체가 들어있으면 True, None이면 Flase
+                print(found.get_activity()) #WeatherRecord.get_activity
+                break
+            else:
+                print("날짜가 업데이트 되지 않아 정보를 제공할 수 없습니다.")
+
+
+# ---------------------------------------------------------
+# [메인 실행부] : 메뉴 출력 및 관리자에게 명령 내리기
+# ---------------------------------------------------------
+manager = WeatherManager('weather_project_sample.csv')
+
+while True:
+    print("\n" + "_"*37)
+    print("날씨 프로그램")
+    print("1. 전체 날씨 출력\n2. 평균 기온 출력\n3. 비오는 날 출력")
+    print("4. 가장 더운 날/추운 날 출력\n5. 활동 추천\n6. 종료")
+    print("_"*37)
+
+    try:
+        mode = int(input("모드를 입력하세요: "))
+        
+        if mode == 1: manager.show_all()
+        elif mode == 2: manager.print_average_temp()
+        elif mode == 3: manager.print_rainy_days()
+        elif mode == 4: manager.print_low_high()
+        elif mode == 5: manager.recommend_activity()
+        elif mode == 6: break
+        else: print("모드를 다시 선택하세요")
+            
+    except ValueError:
+        print("모드를 다시 선택하세요(숫자를 입력해주세요)")

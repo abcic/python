@@ -1,0 +1,147 @@
+import csv
+from datetime import datetime
+
+class ModeError(Exception):
+    pass
+
+class NoDateError(Exception):
+    pass
+
+# 💡 [변경점 1] 날짜 유효성 검사 + 포맷 변환(0 채우기) 기능을 합친 함수
+def get_standard_date(date_text):
+    try:
+        dt = datetime.strptime(date_text, "%Y-%m-%d")
+        return dt.strftime("%Y-%m-%d") # 2026-3-26 -> 2026-03-26 으로 변환해서 반환
+    except ValueError:
+        return None
+
+class WeatherRecord:
+    def __init__(self, date, temp, rain, condition):
+        self.date=date
+        self.temp=int(temp)
+        self.rain=int(rain)
+        self.condition=condition
+
+    def Showweather(self):
+        print(f"날짜: {self.date}", end=", ")
+        print(f"기온: {self.temp:>2}도", end=", ")
+        if self.rain==1:
+            print("비: O", end=", ")
+        else:
+            print("비: X", end=", ")
+        print(f"상태: {self.condition}")
+        
+    def activity(self):
+        if self.rain==1:
+            self.Showweather()
+            print("비가 옵니다. 우산을 챙기고 실내 활동을 추천합니다.")      
+        elif self.temp<=8:
+            self.Showweather()
+            print("따뜻하게 입고 실내 활동을 추천합니다.")        
+        elif self.temp>=15:
+            self.Showweather()
+            print("산책, 운동, 야외 활동을 추천합니다.")        
+        else:
+            self.Showweather()
+            print("가벼운 외출을 추천합니다.")
+
+def AverageTemp(list):
+    sum_temp=0  # 💡 [보너스 수정] sum_temp=0 이 for문 안에 있으면 계속 0으로 초기화되므로 밖으로 뺐습니다!
+    for i in range(len(list)):
+        sum_temp+=list[i].temp
+    avg_temp=sum_temp/len(list)
+    return avg_temp
+
+def Rain(list):
+    print("비오는 날은 아래와 같습니다.")
+    for i in range(len(list)):
+        if list[i].rain==1:
+            print(list[i].date, end=", ")    
+    print()
+
+def LowHigh(list):
+    temp1=list[0].temp
+    date1=list[0].date
+    temp2=list[0].temp
+    date2=list[0].date
+
+    for i in range(len(list)):
+        if list[i].temp > temp1:
+            temp1=list[i].temp
+            date1=list[i].date
+
+        if list[i].temp < temp2:
+            temp2=list[i].temp
+            date2=list[i].date
+
+    print(f"가장 더운 날은 {date1}, {temp1}도 입니다.")
+    print(f"가장 추운 날은 {date2}, {temp2:>2}도 입니다.")
+
+weather_list=[]
+with open('weather_project_sample.csv', 'r', encoding='utf-8') as file:
+    reader=csv.reader(file)
+    header=next(reader)
+
+    for row in reader:
+        weather=WeatherRecord(row[0], row[1], row[2], row[3])
+        weather_list.append(weather)
+
+while True:
+    print("_____________________________________")
+    print("날씨 프로그램")
+    print("1. 전체 날씨 출력")
+    print("2. 평균 기온 출력")
+    print("3. 비오는 날 출력")
+    print("4. 가장 더운 날, 가장 추운 날 출력")
+    print("5. 활동 추천")
+    print("6. 종료")
+    print("_____________________________________")
+
+    try:
+        mode=int(input("모드를 입력하세요: "))
+        if mode>6 or mode<1:  # 💡 메뉴가 6번까지라 조건을 >6으로 살짝 맞췄습니다.
+            raise ModeError
+        
+        if mode==1:
+            for i in range(len(weather_list)):
+                weather_list[i].Showweather()
+        elif mode==2:
+            print(f"평균 기온은 {AverageTemp(weather_list):.1f}도 입니다.")
+        elif mode==3:
+            Rain(weather_list)
+        elif mode==4:
+            LowHigh(weather_list)
+
+        elif mode==5:
+            while True:
+                try:
+                    flag=0
+                    user_date = input("날짜를 입력하세요(0000-00-00 형식만 유효합니다): ")
+                    
+                    # 💡 [변경점 2] 입력받은 날짜를 비교하기 좋은 표준 모양으로 변환
+                    standard_date = get_standard_date(user_date)
+                    
+                    if standard_date: # 형식이 올바르면 (None이 아니면)
+                        for i in range(len(weather_list)):
+                            # 💡 [변경점 3] 원본 user_date가 아니라 standard_date로 비교합니다.
+                            if weather_list[i].date == standard_date: 
+                                weather_list[i].activity()
+                                break
+                            else:
+                                flag+=1
+                                if flag==len(weather_list):
+                                    raise NoDateError
+                        break
+                    else:
+                        print("유효하지 않은 형식입니다.")
+                except NoDateError:
+                    print("날짜가 업데이트 되지 않아 정보를 제공할 수 없습니다.")
+
+        elif mode==6:
+            break
+    
+    except ModeError:
+        print("모드를 다시 선택하세요")
+    
+    except ValueError:
+        print("모드를 다시 선택하세요(숫자를 입력해주세요)")
